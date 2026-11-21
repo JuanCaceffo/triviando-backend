@@ -1,0 +1,90 @@
+# Perfil de QA / pruebas de carga.
+#
+# Objetivo: replicar la configuración de prod (mismas cotas de JVM y pool de
+# conexiones, MySQL sin tuning) pero con IA stubbeada, mail a MailHog y
+# métricas expuestas para medir. Ver docker-compose.qa.yml y loadtest/README.md.
+server:
+  port: ${API_PORT:8080}
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # Igual que prod: es el primer cuello de botella esperado
+      maximum-pool-size: 5
+      pool-name: qa-pool
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: triviando-qa
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+llm:
+  # No se usa: en qa los beans de IA son stubs (QaLlmConfig).
+  # Se define por si algún binding de configuración lo requiere.
+  apiKey: ${OPENAI_API_KEY:qa-stub}
+  modelName: ${LLM_MODEL_NAME:gpt-6-luna}
+  reasoningEffort: medium
+  summarizerReasoningEffort: none
+  logRequests: false
+  logResponses: false
+
+jwt:
+  secret: ${JWT_SECRET_KEY}
+  # 8 h: un soak de 1 h con el valor de prod (1 h) pierde el token a mitad de corrida
+  expiration: ${JWT_EXPIRATION:28800000}
+
+google:
+  client-id: ${GOOGLE_CLIENT_ID:qa-no-google}
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:https://qa.triviando.com.ar}
+
+api:
+  questions:
+    questions-per-topic: 5
+  # Retardo artificial del stub de IA para simular la latencia del proveedor.
+  # 0 = generación instantánea (recomendado para el perfil de carga base).
+  qa:
+    llm-delay-ms: ${QA_LLM_DELAY_MS:0}
+    # Guarda: el perfil qa no arranca con stubs salvo opt-in explícito.
+    allow-stubs: ${QA_STUBS_ENABLED:false}
+
+mercadopago:
+  # Credenciales TEST; el webhook público no se usa en QA.
+  accessToken: ${MP_ACCESS_TOKEN:qa-test-token}
+  feDomain: ${FE_DOMAIN:https://qa.triviando.com.ar}
+  notificationUrl: ${MP_NOTIFICATION_URL:}
+  webhookSecret: ${MP_WEBHOOK_SECRET:}
+  planPrice: ${MP_PLAN_PRICE:10000}
+
+logging:
+  level:
+    root: INFO
+    org.springframework: WARN
+    org.hibernate.SQL: WARN

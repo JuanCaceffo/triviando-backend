@@ -6,6 +6,7 @@ import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 
 import com.example.proyecto2025_BE.constants.LLM;
 import com.example.proyecto2025_BE.service.DocumentSummarizer;
@@ -30,17 +31,21 @@ public class LLMConfig {
 	private boolean logRequests;
 	private boolean logResponses;
 
+	// En el perfil qa estos beans se reemplazan por stubs deterministas (QaLlmConfig)
 	@Bean
+	@Profile("!qa")
 	public OpenAiChatModel generationChatModel() {
 		return chatModel(reasoningEffort, null, true);
 	}
 
 	@Bean
+	@Profile("!qa")
 	public OpenAiChatModel summarizerChatModel() {
 		return chatModel(summarizerReasoningEffort, SUMMARIZER_TEMPERATURE, false);
 	}
 
 	@Bean
+	@Profile("!qa")
 	public ModelCommunication modelCommunication() {
 		return AiServices.builder(ModelCommunication.class)
 			.chatModel(generationChatModel())
@@ -51,6 +56,7 @@ public class LLMConfig {
 	}
 
 	@Bean
+	@Profile("!qa")
 	public DocumentSummarizer documentSummarizer() {
 		return AiServices.builder(DocumentSummarizer.class)
 			.chatModel(summarizerChatModel())

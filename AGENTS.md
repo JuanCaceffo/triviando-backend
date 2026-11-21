@@ -133,6 +133,17 @@ docker-compose up --build -d
 
 No hay linter/checkstyle configurado. CI: `.github/workflows/code-coverage.yml`.
 
+## QA / pruebas de carga
+
+- Perfil `qa` (`application-qa.yml`): replica las cotas de prod (Hikari 5, MySQL sin tuning), pero con la IA **stubbeada** (`QaLlmConfig`, `service/qa/*`) para no llamar a OpenAI, JWT de 8 h, mail a MailHog y actuator/Prometheus expuesto.
+- El perfil `qa` **no arranca sin `QA_STUBS_ENABLED=true`** (guarda en `QaLlmConfig`): así no se sirven preguntas sintéticas si el perfil se activa por error en prod.
+- `xk6-sse` v0.2.0 está roto con k6 v2 (`client.on` llega undefined); el runbook incluye el parche y el build con xk6.
+- `LLMConfig` está anotado `@Profile("!qa")`: en `qa` los beans los provee `QaLlmConfig`. Si agregás un bean que dependa de `OpenAiChatModel`, tenelo en cuenta.
+- Stack completo: `docker-compose.qa.yml` + `.env.qa.example` en la raíz del proyecto (fuera de este repo).
+- Scripts k6, seed y runbook: `loadtest/README.md`.
+- Los endpoints de actuator solo se abren en `qa` (`QaActuatorSecurityConfig`); en cualquier otro perfil siguen detrás de JWT.
+
+
 ## Configuración y secretos
 
 - Las variables se cargan desde `.env` (`spring.config.import: optional:file:.env[.properties]`) — plantilla en **`.env.template`**: `MYSQL_*`/`SPRING_DATASOURCE_*`, `OPENAI_API_KEY`, `JWT_SECRET_KEY`, `JWT_EXPIRATION`, `GOOGLE_CLIENT_ID`, `MAIL_*`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_NOTIFICATION_URL` (URL HTTPS pública del webhook), `MP_WEBHOOK_SECRET` (clave del panel para validar `x-signature`), `MP_PLAN_PRICE` (default `10000` ARS), `FE_DOMAIN`
