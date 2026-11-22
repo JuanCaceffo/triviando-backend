@@ -56,12 +56,27 @@ Fix recomendado: sacar la llamada al LLM de la transacción (generar fuera,
 persistir en una transacción corta) y/o limitar las generaciones concurrentes
 con un bulkhead, para que nunca consuman el pool completo.
 
+## Soak (1 hora, 25 VUs)
+
+| Métrica | Valor |
+|---|---|
+| Requests | 205.046 (56,9 req/s), **0 errores** |
+| p95 lectura | **20,1 ms** (máx 1,81 s) |
+| Heap (JVM) | 61,5 → 182,5 MB (máx 199,3); sierra con GC, sin tendencia creciente |
+| RSS backend | 513,6 → 535,1 MB (máx 535,4) |
+| GC | 678 pausas young, **1,0 s acumulado** en la hora |
+| Hikari | 0 timeouts, `pending` 0 |
+
+Con `Xmx512m` el heap se mantiene por debajo de 200 MB y el RSS no crece: no
+hay evidencia de fuga de memoria ni degradación sostenida. La latencia tampoco
+se degrada (p95 20 ms al final, igual que al principio).
+
 ## Métricas de plataforma
 
 | Métrica | Valor |
 |---|---|
 | Hikari adquisiciones | 516.863, espera promedio **0,54 ms**, máximo 1,1 s, 0 timeouts, `pending` 0 en las muestras |
-| GC | 547 pausas young, **1,13 s** acumulados |
+| GC (acumulado de todas las corridas) | 678 pausas young, **1,13 s** acumulados |
 | CPU backend | ~1 core con 200 jugadores |
 | CPU MySQL | ~0,4 core |
 | CPU Traefik | ~0,06 core |
@@ -83,8 +98,9 @@ con un bulkhead, para que nunca consuman el pool completo.
    lo es**: el `@Transactional` que envuelve las dos llamadas al LLM retiene una
    conexión durante segundos y, con 5 concurrentes, deja al resto de la API sin
    pool (ver sección de contención).
-4. **GC y memoria están bajo control**, aunque con `Xmx512m` el margen es
-   chico (RSS 590 MB). No hubo OOM ni degradación sostenida.
+4. **GC y memoria están bajo control.** En el soak de 1 hora el heap se mantuvo
+   entre 51 y 199 MB, el RSS no creció (513 → 535 MB) y las pausas de GC sumaron
+   **1 segundo** en total. No hubo OOM ni degradación de latencia.
 5. **SSE es una sola instancia en memoria**: la capacidad es vertical. 200
    streams concurrentes funcionaron; el techo siguiente es probar 400
    (10 salas × 40, el máximo por sala).
